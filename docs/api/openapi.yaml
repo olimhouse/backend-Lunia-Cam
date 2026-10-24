@@ -1,0 +1,1206 @@
+openapi: 3.0.3
+info:
+  title: Lunia Cam V2 API
+  version: 1.0.0
+  description: |
+    API Contract untuk Lunia Cam V2 — Aplikasi kamera web berbasis EffectCam.
+    Mendukung guest mode (ambil & download lokal), autentikasi Sanctum (token access 15 menit + refresh 14 hari),
+    two-phase presigned upload pipeline, gallery manajemen (TTL 7/14 hari, pin, max 50 kuota),
+    serta katalog effects/frames/limited-time assets.
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Local Development Server
+  - url: https://api-staging.luniacam.com/api/v1
+    description: Staging Server
+  - url: https://api.luniacam.com/api/v1
+    description: Production Server
+
+tags:
+  - name: Authentication
+    description: Registrasi, login, refresh token, dan logout
+  - name: User Profile
+    description: Profil pengguna, preferensi tema, dan avatar
+  - name: Media Upload
+    description: Two-phase presigned upload pipeline (intent & confirm)
+  - name: Gallery
+    description: Manajemen foto di cloud gallery, pin, share, dan download
+  - name: Assets
+    description: Katalog effects, frames, limited-time assets, dan custom upload
+
+paths:
+  /auth/register:
+    post:
+      tags: [Authentication]
+      summary: Register akun baru
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, username, email, password, password_confirmation]
+              properties:
+                name:
+                  type: string
+                  example: "Sayyid Muhammad"
+                username:
+                  type: string
+                  example: "sayyid_cam"
+                email:
+                  type: string
+                  format: email
+                  example: "sayyid@luniacam.com"
+                password:
+                  type: string
+                  format: password
+                  example: "SecurePass123"
+                password_confirmation:
+                  type: string
+                  format: password
+                  example: "SecurePass123"
+      responses:
+        '201':
+          description: Registrasi berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSuccessResponse'
+        '422':
+          description: Validasi input gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+
+  /auth/login:
+    post:
+      tags: [Authentication]
+      summary: Login user
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [login, password]
+              properties:
+                login:
+                  type: string
+                  description: Email atau username
+                  example: "sayyid@luniacam.com"
+                password:
+                  type: string
+                  format: password
+                  example: "SecurePass123"
+      responses:
+        '200':
+          description: Login berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSuccessResponse'
+        '401':
+          description: Kredensial tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/refresh:
+    post:
+      tags: [Authentication]
+      summary: Refresh access token
+      operationId: refreshToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_token]
+              properties:
+                refresh_token:
+                  type: string
+                  example: "rt_8f14e45f9e2b4c1a..."
+      responses:
+        '200':
+          description: Token berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefreshSuccessResponse'
+        '401':
+          description: Refresh token tidak valid atau kadaluarsa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/logout:
+    post:
+      tags: [Authentication]
+      summary: Logout dan cabut token
+      operationId: logout
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Logout berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandardResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /users/me:
+    get:
+      tags: [User Profile]
+      summary: Dapatkan profil user saat ini
+      operationId: getProfile
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Profil berhasil diambil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+    patch:
+      tags: [User Profile]
+      summary: Update profil user
+      operationId: updateProfile
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  example: "Sayyid M."
+                username:
+                  type: string
+                  example: "sayyid_pro"
+                bio:
+                  type: string
+                  example: "Photographer & visual creator"
+                profile_theme:
+                  type: string
+                  enum: [default, midnight, pastel, vibrant, monochrome]
+                  example: "midnight"
+      responses:
+        '200':
+          description: Profil berhasil diupdate
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /users/me/avatar:
+    post:
+      tags: [User Profile]
+      summary: Upload foto avatar
+      operationId: uploadAvatar
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [avatar]
+              properties:
+                avatar:
+                  type: string
+                  format: binary
+                  description: File foto max 2MB (jpeg/png/webp)
+      responses:
+        '200':
+          description: Avatar berhasil diupload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvatarUploadResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /media/upload-intent:
+    post:
+      tags: [Media Upload]
+      summary: Meminta presigned upload URL (Phase 1)
+      operationId: createUploadIntent
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [raw_filename, raw_mime_type, raw_size, final_filename, final_mime_type, final_size]
+              properties:
+                raw_filename:
+                  type: string
+                  example: "raw_cam_01.jpg"
+                raw_mime_type:
+                  type: string
+                  enum: [image/jpeg, image/png, image/webp]
+                  example: "image/jpeg"
+                raw_size:
+                  type: integer
+                  maximum: 10485760
+                  example: 3450000
+                final_filename:
+                  type: string
+                  example: "final_cam_01.webp"
+                final_mime_type:
+                  type: string
+                  enum: [image/jpeg, image/png, image/webp]
+                  example: "image/webp"
+                final_size:
+                  type: integer
+                  maximum: 10485760
+                  example: 1850000
+      responses:
+        '200':
+          description: Presigned upload URL berhasil diterbitkan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadIntentResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          description: Kuota gallery penuh (max 50 foto)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /media/confirm:
+    post:
+      tags: [Media Upload]
+      summary: Konfirmasi upload & generate thumbnail (Phase 2)
+      operationId: confirmUpload
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [photo_id, caption, aspect_ratio]
+              properties:
+                photo_id:
+                  type: string
+                  example: "ph_a1b2c3d4e5f6"
+                caption:
+                  type: string
+                  example: "Sunset vibes di pantai 🌅"
+                aspect_ratio:
+                  type: string
+                  example: "4:3"
+                effects_applied:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      effect_id:
+                        type: integer
+                      name:
+                        type: string
+                      intensity:
+                        type: number
+                frame_applied:
+                  type: object
+                  properties:
+                    frame_id:
+                      type: integer
+                    name:
+                      type: string
+      responses:
+        '201':
+          description: Foto berhasil dikonfirmasi dan disimpan ke gallery
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoDetailResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          description: Photo ID tidak ditemukan atau intent kadaluarsa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /gallery:
+    get:
+      tags: [Gallery]
+      summary: Ambil daftar foto di user gallery
+      operationId: listGallery
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            default: 15
+            maximum: 50
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [newest, oldest]
+            default: newest
+        - name: pinned_only
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Daftar gallery berhasil diambil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalleryListResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /gallery/{photo_id}:
+    get:
+      tags: [Gallery]
+      summary: Ambil detail foto
+      operationId: getPhotoDetail
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: photo_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detail foto berhasil diambil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoDetailResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+    delete:
+      tags: [Gallery]
+      summary: Hapus foto dari gallery
+      operationId: deletePhoto
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: photo_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Foto berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandardResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /gallery/{photo_id}/pin:
+    patch:
+      tags: [Gallery]
+      summary: Pin atau Unpin foto (mengecualikan dari TTL cleanup)
+      operationId: togglePinPhoto
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: photo_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [is_pinned]
+              properties:
+                is_pinned:
+                  type: boolean
+                  example: true
+      responses:
+        '200':
+          description: Status pin foto berhasil diubah
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoDetailResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /gallery/{photo_id}/download:
+    get:
+      tags: [Gallery]
+      summary: Dapatkan signed URL download foto
+      operationId: getDownloadUrl
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: photo_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [final, raw]
+            default: final
+      responses:
+        '200':
+          description: URL download berhasil dibuat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadUrlResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '410':
+          description: Raw image sudah kadaluarsa (melewati TTL 7 hari)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /gallery/{photo_id}/share:
+    get:
+      tags: [Gallery]
+      summary: Dapatkan share link & metadata Instagram deep link
+      operationId: getShareMetadata
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: photo_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Metadata share berhasil diambil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShareMetadataResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /assets/effects:
+    get:
+      tags: [Assets]
+      summary: Daftar semua efek kamera aktif
+      operationId: listEffects
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [all, filter, overlay, sticker]
+            default: all
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            default: 30
+      responses:
+        '200':
+          description: Daftar effects berhasil diambil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EffectListResponse'
+
+  /assets/frames:
+    get:
+      tags: [Assets]
+      summary: Daftar semua frame kamera aktif
+      operationId: listFrames
+      parameters:
+        - name: aspect_ratio
+          in: query
+          schema:
+            type: string
+            enum: [all, 4:3, 1:1, 9:16]
+            default: all
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            default: 30
+      responses:
+        '200':
+          description: Daftar frames berhasil diambil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FrameListResponse'
+
+  /assets/limited-time:
+    get:
+      tags: [Assets]
+      summary: Daftar aset waktu terbatas yang sedang aktif
+      operationId: listLimitedTimeAssets
+      responses:
+        '200':
+          description: Daftar limited-time assets berhasil diambil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LimitedTimeListResponse'
+
+  /assets/custom:
+    post:
+      tags: [Assets]
+      summary: Upload aset kustom (frame atau effect) oleh user
+      operationId: uploadCustomAsset
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [name, asset_type, file]
+              properties:
+                name:
+                  type: string
+                  example: "Retro Border Vintage"
+                asset_type:
+                  type: string
+                  enum: [effect, frame]
+                  example: "frame"
+                aspect_ratio:
+                  type: string
+                  enum: [4:3, 1:1, 9:16]
+                  example: "4:3"
+                file:
+                  type: string
+                  format: binary
+                  description: File PNG atau WebP transparan max 5MB
+      responses:
+        '201':
+          description: Asset kustom berhasil diupload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomAssetResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    UnauthorizedError:
+      description: Token autentikasi tidak valid atau sudah expired
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error_code: "UNAUTHENTICATED"
+            message: "Token tidak valid atau sudah expired. Silakan login kembali."
+    NotFoundError:
+      description: Resource tidak ditemukan
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error_code: "NOT_FOUND"
+            message: "Resource yang diminta tidak ditemukan."
+    ValidationError:
+      description: Input gagal divalidasi
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ValidationErrorResponse'
+
+  schemas:
+    StandardResponse:
+      type: object
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "Operasi berhasil."
+
+    ErrorResponse:
+      type: object
+      required: [success, error_code, message]
+      properties:
+        success:
+          type: boolean
+          example: false
+        error_code:
+          type: string
+          example: "UNAUTHENTICATED"
+        message:
+          type: string
+          example: "Token tidak valid atau sudah expired."
+
+    ValidationErrorDetail:
+      type: object
+      required: [field, code, message]
+      properties:
+        field:
+          type: string
+          example: "email"
+        code:
+          type: string
+          example: "UNIQUE"
+        message:
+          type: string
+          example: "Email sudah terdaftar."
+
+    ValidationErrorResponse:
+      type: object
+      required: [success, error_code, message, errors]
+      properties:
+        success:
+          type: boolean
+          example: false
+        error_code:
+          type: string
+          example: "VALIDATION_ERROR"
+        message:
+          type: string
+          example: "Data yang dikirim tidak valid."
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/ValidationErrorDetail'
+
+    UserObject:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: "Sayyid Muhammad"
+        username:
+          type: string
+          example: "sayyid_cam"
+        email:
+          type: string
+          example: "sayyid@luniacam.com"
+        avatar_url:
+          type: string
+          nullable: true
+          example: "https://storage.luniacam.com/avatars/1/avatar_256.webp"
+        bio:
+          type: string
+          nullable: true
+          example: "Fotografer amatir"
+        profile_theme:
+          type: string
+          example: "midnight"
+        photos_count:
+          type: integer
+          example: 23
+        pinned_count:
+          type: integer
+          example: 5
+        quota_used:
+          type: integer
+          example: 23
+        quota_limit:
+          type: integer
+          example: 50
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    AuthSuccessResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "Login berhasil."
+        data:
+          type: object
+          properties:
+            user:
+              $ref: '#/components/schemas/UserObject'
+            token:
+              type: object
+              properties:
+                access_token:
+                  type: string
+                  example: "1|laravel_sanctum_token_..."
+                token_type:
+                  type: string
+                  example: "Bearer"
+                expires_in:
+                  type: integer
+                  example: 900
+                refresh_token:
+                  type: string
+                  example: "rt_8f14e45f9e2b4c1a..."
+
+    RefreshSuccessResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "Token berhasil diperbarui."
+        data:
+          type: object
+          properties:
+            access_token:
+              type: string
+              example: "2|laravel_sanctum_token_new..."
+            token_type:
+              type: string
+              example: "Bearer"
+            expires_in:
+              type: integer
+              example: 900
+            refresh_token:
+              type: string
+              example: "rt_new_token_..."
+
+    UserProfileResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "Profil berhasil diambil."
+        data:
+          $ref: '#/components/schemas/UserObject'
+
+    AvatarUploadResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "Avatar berhasil diupdate."
+        data:
+          type: object
+          properties:
+            avatar_url:
+              type: string
+              example: "https://storage.luniacam.com/avatars/1/avatar_256.webp"
+
+    UploadIntentResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "Upload intent berhasil dibuat. Silakan upload file ke URL berikut."
+        data:
+          type: object
+          properties:
+            photo_id:
+              type: string
+              example: "ph_a1b2c3d4e5f6"
+            expires_at:
+              type: string
+              format: date-time
+            raw:
+              type: object
+              properties:
+                upload_url:
+                  type: string
+                  example: "https://storage.luniacam.com/upload/raw/ph_a1b2c3d4e5f6?signature=..."
+                method:
+                  type: string
+                  example: "PUT"
+            final:
+              type: object
+              properties:
+                upload_url:
+                  type: string
+                  example: "https://storage.luniacam.com/upload/final/ph_a1b2c3d4e5f6?signature=..."
+                method:
+                  type: string
+                  example: "PUT"
+
+    PhotoDetailResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "Foto berhasil diambil."
+        data:
+          type: object
+          properties:
+            id:
+              type: string
+              example: "ph_a1b2c3d4e5f6"
+            user_id:
+              type: integer
+              example: 1
+            caption:
+              type: string
+              example: "Sunset vibes di pantai 🌅"
+            aspect_ratio:
+              type: string
+              example: "4:3"
+            is_pinned:
+              type: boolean
+              example: true
+            thumbnail_url:
+              type: string
+              example: "https://storage.luniacam.com/photos/1/thumb/ph_a1b2c3d4e5f6_300.webp"
+            final_image_url:
+              type: string
+              example: "https://storage.luniacam.com/photos/1/final/ph_a1b2c3d4e5f6.webp"
+            raw_image_url:
+              type: string
+              nullable: true
+              example: "https://storage.luniacam.com/photos/1/raw/ph_a1b2c3d4e5f6.jpg"
+            ttl:
+              type: object
+              properties:
+                raw_expires_at:
+                  type: string
+                  format: date-time
+                  nullable: true
+                final_expires_at:
+                  type: string
+                  format: date-time
+                final_remaining_seconds:
+                  type: integer
+                is_pinned:
+                  type: boolean
+            effects_applied:
+              type: array
+              items:
+                type: object
+            frame_applied:
+              type: object
+              nullable: true
+            created_at:
+              type: string
+              format: date-time
+
+    GalleryListResponse:
+      type: object
+      required: [success, message, data, pagination]
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "Gallery berhasil diambil."
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                example: "ph_a1b2c3d4e5f6"
+              thumbnail_url:
+                type: string
+              final_image_url:
+                type: string
+              caption:
+                type: string
+              aspect_ratio:
+                type: string
+              is_pinned:
+                type: boolean
+              created_at:
+                type: string
+                format: date-time
+        pagination:
+          type: object
+          properties:
+            current_page:
+              type: integer
+              example: 1
+            per_page:
+              type: integer
+              example: 15
+            total:
+              type: integer
+              example: 23
+            last_page:
+              type: integer
+              example: 2
+
+    DownloadUrlResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "URL download berhasil dibuat."
+        data:
+          type: object
+          properties:
+            download_url:
+              type: string
+            filename:
+              type: string
+            mime_type:
+              type: string
+            size_bytes:
+              type: integer
+            expires_at:
+              type: string
+              format: date-time
+
+    ShareMetadataResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "Share link berhasil dibuat."
+        data:
+          type: object
+          properties:
+            share_url:
+              type: string
+            deep_links:
+              type: object
+              properties:
+                instagram_stories:
+                  type: string
+                instagram_app:
+                  type: string
+                web:
+                  type: string
+
+    EffectListResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              name:
+                type: string
+              slug:
+                type: string
+              type:
+                type: string
+              category:
+                type: string
+              thumbnail_url:
+                type: string
+              preview_url:
+                type: string
+              is_limited_time:
+                type: boolean
+
+    FrameListResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              name:
+                type: string
+              slug:
+                type: string
+              aspect_ratio:
+                type: string
+              thumbnail_url:
+                type: string
+              asset_url:
+                type: string
+              is_limited_time:
+                type: boolean
+
+    LimitedTimeListResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              name:
+                type: string
+              asset_type:
+                type: string
+              badge:
+                type: string
+              starts_at:
+                type: string
+                format: date-time
+              ends_at:
+                type: string
+                format: date-time
+              remaining_seconds:
+                type: integer
+              is_active:
+                type: boolean
+
+    CustomAssetResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            asset_type:
+              type: string
+            thumbnail_url:
+              type: string
+            asset_url:
+              type: string
+            is_custom:
+              type: boolean
