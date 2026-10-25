@@ -42,6 +42,25 @@ Dokumentasi lengkap API Contract dan spesifikasi OpenAPI telah tersedia di direk
 
 ---
 
+## 📋 Repository Audit & Architecture Gap Analysis
+
+Laporan audit komprehensif repositori backend (Pre-Implementation Baseline Audit) tersedia di direktori [`docs/audit/`](./docs/audit):
+
+- 📊 [**Audit Overview, Executive Summary & Scorecard**](./docs/audit/README.md)
+- ⚙️ [01 - Framework & Versi](./docs/audit/01-framework-and-version.md)
+- 🛣️ [02 - Struktur API](./docs/audit/02-api-structure.md)
+- 🗄️ [03 - Database](./docs/audit/03-database.md)
+- 🔐 [04 - Authentication](./docs/audit/04-authentication.md)
+- 👤 [05 - User Schema](./docs/audit/05-user-schema.md)
+- 📦 [06 - File Storage](./docs/audit/06-file-storage.md)
+- 🛡️ [07 - Validation](./docs/audit/07-validation.md)
+- 🧱 [08 - Security Middleware](./docs/audit/08-security-middleware.md)
+- 📝 [09 - Logging](./docs/audit/09-logging.md)
+- 🚀 [10 - Deployment Configuration](./docs/audit/10-deployment-configuration.md)
+- 🎯 [11 - Gap Analysis & Action Plan](./docs/audit/11-gap-analysis-and-action-plan.md)
+
+---
+
 ## 🚀 Repository Setup (Next Steps)
 
 1. Clone repository:
