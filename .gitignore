@@ -24,6 +24,8 @@ yarn-debug.log*
 yarn-error.log*
 
 # Storage & Cache (Laravel)
+.phpunit.result.cache
+.phpunit.cache/
 storage/*.key
 storage/framework/cache/*
 storage/framework/sessions/*
