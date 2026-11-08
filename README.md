@@ -1,12 +1,12 @@
-# 📸 Lunia Cam V2 — Backend Service
+# 📸 Lunia Cam V1.1.1 — Backend Service
 
-> Backend API service untuk **Lunia Cam V2**, aplikasi kamera web interaktif.
+> Backend API service untuk **Lunia Cam V1.1.1**, aplikasi kamera web interaktif.
 
 ---
 
 ## 📌 Project Overview
 
-- **Project Name:** Lunia Cam V2
+- **Project Name:** Lunia Cam V1.1.1
 - **Organization:** Olim House
 - **Project Manager:** Sayyid Muhammad Muslim As'ad Sunarko
 - **Timeline:** 21 Oktober – 5 Desember 2026
@@ -61,11 +61,58 @@ Laporan audit komprehensif repositori backend (Pre-Implementation Baseline Audit
 
 ---
 
-## 🚀 Repository Setup (Next Steps)
+## 🏛️ Architecture Decisions & Execution Guidelines
 
-1. Clone repository:
+Dokumentasi keputusan arsitektur aktif dan pedoman eksekusi berkala:
+- 📋 [**Protokol Kesiapan Sebelum Eksekusi**](./docs/PRE_EXECUTION_CHECKLIST.md) *(Prinsip 3 Pilar Efisiensi & Checklist Verifikasi)*
+- 🏛️ [**ADR 01: Database & Framework Strategy**](./docs/decisions/01-database-and-architecture-strategy.md) *(MySQL Dev vs Prod, Isolasi Database Multi-Project)*
+- 🛡️ [**Agent Rules & Engineering Principles**](./AGENTS.md)
+
+---
+
+## 🚀 Status Implementasi & Panduan Menjalankan Proyek
+
+### Status Milestone 1 (Technical Foundation) — Selesai & Terverifikasi:
+- [x] Inisialisasi framework Laravel 13.x (API skeleton terisolasi).
+- [x] Pembuatan database lokal `lunia_cam_dev` (MySQL 8.x/MariaDB di port 3306).
+- [x] Eksekusi migrasi 4 tabel inti (`users`, `assets`, `photos`, `personal_access_tokens`).
+- [x] Konfigurasi Laravel Sanctum (token expiry 15 menit).
+- [x] Middleware `ForceJsonResponse` dan rate limiting bertingkat (`auth`, `uploads`, `api`, `public`).
+- [x] Automated testing suite (`tests/Feature/HealthCheckTest.php` passing 100%).
+
+### Cara Menjalankan Backend Lokal:
+
+1. **Clone repository & masuk ke direktori**:
    ```bash
    git clone https://github.com/olimhouse/backend-Lunia-Cam.git
    cd backend-Lunia-Cam
    ```
-2. Setup environment & install dependencies *(segera hadir pada fase implementasi kode)*.
+
+2. **Install dependensi Composer**:
+   ```bash
+   composer install
+   ```
+
+3. **Konfigurasi Environment**:
+   Salin `.env.example` ke `.env` dan sesuaikan kredensial MySQL lokal:
+   ```bash
+   cp .env.example .env
+   php artisan key:generate
+   ```
+
+4. **Jalankan Migrasi Database**:
+   Pastikan service MySQL aktif, lalu jalankan:
+   ```bash
+   php artisan migrate
+   ```
+
+5. **Jalankan Server API Lokal**:
+   ```bash
+   php artisan serve
+   ```
+   Akses health check di browser atau Postman: `http://127.0.0.1:8000/api/v1/health`
+
+6. **Menjalankan Pengujian Otomatis**:
+   ```bash
+   php artisan test
+   ```
