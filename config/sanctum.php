@@ -50,7 +50,8 @@ return [
     |
     */
 
-    'expiration' => 15,
+    // Null allows per-token expires_at (15 mins for access_token, 14 days for refresh_token)
+    'expiration' => null,
 
     /*
     |--------------------------------------------------------------------------
