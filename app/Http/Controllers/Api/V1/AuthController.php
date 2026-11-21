@@ -3,13 +3,18 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RefreshTokenRequest;
 use App\Http\Requests\Auth\RegisterRequest;
+use App\Http\Requests\Auth\ResetPasswordRequest;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
@@ -130,6 +135,72 @@ class AuthController extends Controller
     }
 
     /**
+     * Request a password reset token.
+     */
+    public function forgotPassword(ForgotPasswordRequest $request): JsonResponse
+    {
+        $user = User::where('email', $request->email)->first();
+
+        if (! $user) {
+            return $this->errorResponse('USER_NOT_FOUND', 'Email tidak terdaftar dalam sistem.', 404);
+        }
+
+        $plainToken = Str::random(64);
+        $hashedToken = hash('sha256', $plainToken);
+
+        DB::table('password_reset_tokens')->updateOrInsert(
+            ['email' => $user->email],
+            [
+                'token' => $hashedToken,
+                'created_at' => now(),
+            ]
+        );
+
+        return $this->successResponse([
+            'email' => $user->email,
+            'reset_token' => $plainToken,
+            'expires_in' => 900,
+        ], 'Token reset password berhasil dibuat. Gunakan token ini untuk mereset password.', 200);
+    }
+
+    /**
+     * Reset user password with token.
+     */
+    public function resetPassword(ResetPasswordRequest $request): JsonResponse
+    {
+        $record = DB::table('password_reset_tokens')->where('email', $request->email)->first();
+
+        if (! $record || ! hash_equals($record->token, hash('sha256', $request->token))) {
+            return $this->errorResponse('INVALID_RESET_TOKEN', 'Token reset password tidak valid atau tidak cocok.', 400);
+        }
+
+        $createdAt = Carbon::parse($record->created_at);
+        if ($createdAt->addMinutes(15)->isPast()) {
+            DB::table('password_reset_tokens')->where('email', $request->email)->delete();
+
+            return $this->errorResponse('INVALID_RESET_TOKEN', 'Token reset password sudah kadaluwarsa. Silakan ajukan ulang.', 400);
+        }
+
+        $user = User::where('email', $request->email)->first();
+
+        if (! $user) {
+            return $this->errorResponse('USER_NOT_FOUND', 'Pengguna tidak ditemukan.', 404);
+        }
+
+        $user->update([
+            'password' => $request->password,
+        ]);
+
+        // Clean up reset token
+        DB::table('password_reset_tokens')->where('email', $request->email)->delete();
+
+        // Revoke all existing tokens for security
+        $user->tokens()->delete();
+
+        return $this->successResponse(null, 'Password berhasil diperbarui. Silakan login kembali dengan password baru.', 200);
+    }
+
+    /**
      * Logout and revoke current access token.
      */
     public function logout(Request $request): JsonResponse
@@ -161,4 +232,3 @@ class AuthController extends Controller
         ], 'Data profil berhasil diambil.', 200);
     }
 }
-

@@ -8,6 +8,8 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+.postman/
+postman/
 
 # Serena local project config
 .serena/project.local.yml
@@ -31,4 +33,6 @@ storage/framework/cache/*
 storage/framework/sessions/*
 storage/framework/views/*
 storage/logs/*
+storage/app/public/*
+public/storage
 bootstrap/cache/*

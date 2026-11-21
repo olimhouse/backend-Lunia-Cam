@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\MediaUploadController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -39,12 +40,26 @@ Route::prefix('v1')->group(function () {
             Route::post('/register', [AuthController::class, 'register']);
             Route::post('/login', [AuthController::class, 'login']);
             Route::post('/refresh', [AuthController::class, 'refresh']);
+            Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
+            Route::post('/reset-password', [AuthController::class, 'resetPassword']);
         });
 
         // Protected Auth Endpoints
         Route::middleware('auth:sanctum')->group(function () {
             Route::post('/logout', [AuthController::class, 'logout']);
             Route::get('/me', [AuthController::class, 'me']);
+        });
+    });
+
+    // Media Upload Pipeline (Two-Phase Presigned Upload)
+    Route::prefix('media')->group(function () {
+        // Mock upload endpoint for local testing / dev environment
+        Route::put('/mock-upload/{path}', [MediaUploadController::class, 'mockUpload'])->where('path', '.*');
+
+        // Protected Media Endpoints
+        Route::middleware(['auth:sanctum', 'throttle:uploads'])->group(function () {
+            Route::post('/upload-intent', [MediaUploadController::class, 'uploadIntent']);
+            Route::post('/confirm', [MediaUploadController::class, 'confirm']);
         });
     });
 

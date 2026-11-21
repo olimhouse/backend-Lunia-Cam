@@ -323,6 +323,94 @@ Tidak ada request body.
 
 ---
 
+## 5. Forgot Password
+
+Meminta token pemulihan kata sandi melalui email. Pada fase dev & staging MVP, token reset langsung dikembalikan di payload respons dan dicatat pada application log.
+
+| Aspek | Detail |
+|-------|--------|
+| **Method** | `POST` |
+| **Path** | `/api/v1/auth/forgot-password` |
+| **Access** | 🔓 Public |
+| **Rate Limit** | 5 req/menit per IP |
+
+### Request Body
+
+| Field | Tipe | Wajib | Validasi |
+|-------|------|-------|----------|
+| `email` | `string` | ✅ | Format email valid, harus terdaftar |
+
+### Request Example
+
+```json
+{
+  "email": "sayyid@luniacam.com"
+}
+```
+
+### Success Response
+
+**Status:** `200 OK`
+
+```json
+{
+  "success": true,
+  "message": "Token reset password berhasil dibuat. Gunakan token ini untuk mereset password.",
+  "data": {
+    "email": "sayyid@luniacam.com",
+    "reset_token": "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6...",
+    "expires_in": 900
+  }
+}
+```
+
+---
+
+## 6. Reset Password
+
+Mereset kata sandi dengan token yang valid (belum kadaluwarsa 15 menit). Setelah berhasil, semua access token lama dicabut demi keamanan (force re-login).
+
+| Aspek | Detail |
+|-------|--------|
+| **Method** | `POST` |
+| **Path** | `/api/v1/auth/reset-password` |
+| **Access** | 🔓 Public |
+| **Rate Limit** | 5 req/menit per IP |
+
+### Request Body
+
+| Field | Tipe | Wajib | Validasi |
+|-------|------|-------|----------|
+| `email` | `string` | ✅ | Email pengguna |
+| `token` | `string` | ✅ | Token reset yang valid |
+| `password` | `string` | ✅ | Min 8 karakter, huruf + angka |
+| `password_confirmation` | `string` | ✅ | Harus sama dengan password |
+
+### Request Example
+
+```json
+{
+  "email": "sayyid@luniacam.com",
+  "token": "a1b2c3d4e5f6g7h8...",
+  "password": "NewSecurePassword123",
+  "password_confirmation": "NewSecurePassword123"
+}
+```
+
+### Success Response
+
+**Status:** `200 OK`
+
+```json
+{
+  "success": true,
+  "message": "Password berhasil diperbarui. Silakan login kembali dengan password baru.",
+  "data": null
+}
+```
+
+---
+
 ## Token Lifecycle Diagram
 
 ```

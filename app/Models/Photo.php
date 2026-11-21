@@ -12,6 +12,7 @@ class Photo extends Model
     use HasFactory, HasUuids;
 
     protected $fillable = [
+        'id',
         'user_id',
         'frame_id',
         'effect_id',
@@ -53,4 +54,3 @@ class Photo extends Model
         return $this->belongsTo(Asset::class, 'effect_id');
     }
 }
-
