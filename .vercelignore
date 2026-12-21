@@ -1,0 +1,25 @@
+# Local dependencies & build artifacts
+/vendor
+/node_modules
+/public/storage
+
+# Local environment & secrets
+.env
+.env.*
+!.env.example
+
+# Tests, docs, and local tooling
+/tests
+/docs
+/.serena
+/postman
+/.postman
+.phpunit.result.cache
+.phpunit.cache
+/storage/*.key
+/storage/logs/*
+/storage/app/public/*
+/storage/framework/cache/*
+/storage/framework/sessions/*
+/storage/framework/views/*
+/bootstrap/cache/*.php
